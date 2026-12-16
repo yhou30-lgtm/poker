@@ -95,8 +95,8 @@
 .tb-burgundy{--felt:#5a1f2e;--felt2:#3f1520}
 .tb-charcoal{--felt:#3a3f44;--felt2:#25292c}
 /* card designs */
-.cd-fourcolor .card.s0{color:#111}
-.cd-fourcolor .card.s1{color:#c0392b}
-.cd-fourcolor .card.s2{color:#1f5fbf}
-.cd-fourcolor .card.s3{color:#1f8a4c}
+.cd-fourcolor .card.su0{color:#111}
+.cd-fourcolor .card.su1{color:#c0392b}
+.cd-fourcolor .card.su2{color:#1f5fbf}
+.cd-fourcolor .card.su3{color:#1f8a4c}
 .cd-minimal .card:not(.back):not(.empty){background:#fff;box-shadow:none;border:1px solid #c9c9c9;font-family:"Segoe UI",system-ui,sans-serif;font-weight:600}

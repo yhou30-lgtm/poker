@@ -91,7 +91,7 @@ input[type=number]{width:84px;background:#101a16;border:1px solid var(--line);co
   .pc{width:20px;height:20px}.pc+.pc{margin-top:-14px}.pc::after{inset:4px}
 }
 </style>
-<link rel="stylesheet" href="social.css?v=1">
+<link rel="stylesheet" href="social.css?v=2">
 </head>
 <body>
 <header>
@@ -278,7 +278,7 @@ function cardEl(c, cls, key){
   let anim = '';
   if(key){ if(!G.seen.has(key)){ anim = ' deal'; G.seen.add(key); } }
   if(!c) return '<div class="card back '+(cls||'')+anim+'"></div>';
-  return '<div class="card s'+c.s+' '+(c.s===1||c.s===2?'red ':'')+(cls||'')+anim+'">'+rl(c.r)+'<span>'+SUITS[c.s]+'</span></div>';
+  return '<div class="card su'+c.s+' '+(c.s===1||c.s===2?'red ':'')+(cls||'')+anim+'">'+rl(c.r)+'<span>'+SUITS[c.s]+'</span></div>';
 }
 const DENOMS = [[1000,'#c9a227'],[500,'#6b3fa0'],[100,'#222'],[25,'#1f8a4c'],[5,'#c0392b'],[1,'#3d6fb5']];
 function chipStack(amount){
