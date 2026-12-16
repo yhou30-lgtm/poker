@@ -288,7 +288,7 @@ async function showProfile(tab){
         h('button', {class:'btn', onclick: async () => { await sb.auth.signOut(); location.reload(); }}, 'Sign out'));
     } else if(tab === 'challenges'){
       body.replaceChildren(h('p', {class:'note'}, 'Three new challenges every day (US Pacific time). Rewards are XP.'),
-        ...state.challenges.map(c => h('div', {class:'ch'+(c.done?' done':'')},
+        ...state.challenges.map(c => h('div', {class:'chal'+(c.done?' done':'')},
           h('b', null, c.label), h('span', {class:'sub'}, '  ·  +'+c.xp+' XP'+(c.done?'  ·  done':'')),
           h('div', {class:'sub'}, c.progress+' / '+c.target),
           h('div', {class:'bar'}, h('i', {style:'width:'+Math.round(100*c.progress/c.target)+'%'})))));
