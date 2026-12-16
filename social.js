@@ -45,6 +45,7 @@ function rpc(name, args){
 }
 function niceError(e){
   const m = String((e && e.message) || e);
+  const rl = m.match(/rename limit: next change allowed (.+)$/); if(rl) return 'You can change your username again on '+rl[1]+'.';
   if(/reset limit/.test(m)) return 'You used all 5 resets for today. They return at midnight Pacific time.';
   if(/Invalid login/i.test(m)) return 'Wrong email or password.';
   if(/already registered|already been registered/i.test(m)) return 'That email already has an account. Sign in instead.';
@@ -243,6 +244,7 @@ async function showProfile(tab){
           h('div', {class:'xpbar', title: fmt(hi-q.xp)+' XP to level '+(lvl+1)}, h('i', {style:'width:'+pct+'%'})))),
         statGrid(q, [['Best ranking', q.best_rank ? '#'+q.best_rank+' ('+PLABEL[q.best_rank_period]+')' : 'None yet']]),
         h('p', {class:'note'}, 'XP: 10 per hand, 15 more per win, 100 per badge, and the reward for each daily challenge. Titles: Beginner 1-5, Amateur 6-10, Regular 11-20, Pro 21-35, Shark 36-50, Legend 51+.'),
+        renameBox(q),
         h('button', {class:'btn', onclick: async () => { await sb.auth.signOut(); location.reload(); }}, 'Sign out'));
     } else if(tab === 'challenges'){
       body.replaceChildren(h('p', {class:'note'}, 'Three new challenges every day (US Pacific time). Rewards are XP.'),
@@ -260,6 +262,21 @@ async function showProfile(tab){
       body.replaceChildren(customizer(q, lvl, have));
     }
   }catch(e){ body.replaceChildren(h('p', {class:'err'}, niceError(e))); }
+}
+function renameBox(q){
+  const next = q.renamed_at ? new Date(new Date(q.renamed_at).getTime() + 7*864e5) : null;
+  const locked = next && next > new Date();
+  const input = h('input', {type:'text', maxlength:'16', value:q.username, autocomplete:'off', disabled: locked, 'aria-label':'New username'});
+  const err = h('div', {class:'err', role:'alert'});
+  const btn = h('button', {class:'btn', type:'submit', disabled: locked}, 'Change username');
+  return h('form', {style:'margin:14px 0', onsubmit: async ev => {
+    ev.preventDefault(); err.textContent = ''; btn.disabled = true;
+    const name = input.value.trim();
+    if(!/^[A-Za-z0-9_]{3,16}$/.test(name)){ err.textContent = 'Username must be 3 to 16 letters, numbers or underscores.'; btn.disabled = false; return; }
+    try{ state = await rpc('rename_user', {p_name:name}); paintHeader(); toast('Username changed to '+state.profile.username+'.'); showProfile('overview'); }
+    catch(e){ err.textContent = niceError(e); btn.disabled = false; }
+  }}, h('div', {class:'h4'}, 'Username'), h('div', {class:'opts'}, input, btn),
+    h('div', {class:'sub', style:'margin-top:6px'}, locked ? 'You can change it again on '+next.toLocaleDateString()+'.' : 'You can change it once every 7 days. 3 to 16 letters, numbers or underscores.'), err);
 }
 const STREETS = ['Preflop','Flop','Turn','River'];
 function handRow(r){
