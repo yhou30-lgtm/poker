@@ -39,6 +39,18 @@ main{max-width:1000px;margin:0 auto;padding:0 20px 30px}
 .seat.fold{opacity:.45}
 .seat.win .plate{border-color:#7ed08a;box-shadow:0 0 14px rgba(126,208,138,.6)}
 .dealer{display:inline-block;background:#fff;color:#111;border-radius:50%;width:18px;height:18px;font-size:11px;font-weight:700;line-height:18px;margin-left:5px}
+.stack{display:flex;gap:4px;align-items:flex-end}
+.col{display:flex;flex-direction:column}
+.pc{display:block;width:26px;height:26px;border-radius:50%;position:relative;background:repeating-conic-gradient(#f4f1e8 0 15deg,var(--c) 15deg 45deg);box-shadow:0 1px 2px rgba(0,0,0,.6)}
+.pc+.pc{margin-top:-19px}
+.pc::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.bets{position:absolute;display:flex;align-items:center;gap:6px;pointer-events:none}
+.bets em{font-style:normal;color:var(--gold);font-size:12px;font-weight:600}
+.b0{left:100%;margin-left:10px;top:24px}
+.b1{left:100%;margin-left:8px;top:42%}
+.b4{right:100%;margin-right:8px;top:42%;flex-direction:row-reverse}
+.b2,.b3{top:100%;left:50%;transform:translateX(-50%);margin-top:4px}
+.potchips{display:flex;justify-content:center;margin-bottom:6px}
 .plate .sty{color:var(--mute);font-size:11px;font-style:italic}
 .statline{margin-top:12px;text-align:center;color:var(--mute);font-size:13px;white-space:pre}
 .hint{color:var(--mute);font-size:12px}
@@ -75,6 +87,8 @@ input[type=number]{width:84px;background:#101a16;border:1px solid var(--line);co
   .s2{left:4%}.s3{right:4%}
   .center{top:44%}
   .board{gap:3px}
+  .bets{display:none}
+  .pc{width:20px;height:20px}.pc+.pc{margin-top:-14px}.pc::after{inset:4px}
 }
 </style>
 </head>
@@ -261,6 +275,17 @@ function cardEl(c, cls, key){
   if(!c) return '<div class="card back '+(cls||'')+anim+'"></div>';
   return '<div class="card '+(c.s===1||c.s===2?'red ':'')+(cls||'')+anim+'">'+rl(c.r)+'<span>'+SUITS[c.s]+'</span></div>';
 }
+const DENOMS = [[1000,'#c9a227'],[500,'#6b3fa0'],[100,'#222'],[25,'#1f8a4c'],[5,'#c0392b'],[1,'#3d6fb5']];
+function chipStack(amount){
+  let left = amount, cols = [];
+  for(const [v,c] of DENOMS){
+    const n = Math.floor(left / v);
+    left -= n * v;
+    if(n > 0) cols.push([n, c]);
+  }
+  return '<div class="stack">'+cols.slice(0,4).map(([n,c]) =>
+    '<div class="col">'+('<i class="pc" style="--c:'+c+'"></i>').repeat(Math.min(n,6))+'</div>').join('')+'</div>';
+}
 function render(){
   if(TEST) return;
   const t = $('table');
@@ -282,11 +307,11 @@ function render(){
       const bt = p.bet > 0 ? (p.tag || p.allIn ? ' ('+p.bet+')' : 'Bet '+p.bet) : '';
       st = p.allIn ? 'All in'+bt : (p.tag || '')+bt;
     }
-    s.innerHTML = '<div class="cards">'+cards+'</div><div class="plate"><div class="nm">'+p.name+(G.dealer===i?'<span class="dealer">D</span>':'')+'</div>'+(p.style?'<div class="sty">'+p.style+'</div>':'')+'<div class="ch">'+p.chips.toLocaleString()+'</div><div class="st">'+(st||'')+'</div></div>'+(p.human?'<div class="hand">'+G.handLabel+'</div>':'');
+    s.innerHTML = '<div class="cards">'+cards+'</div><div class="plate"><div class="nm">'+p.name+(G.dealer===i?'<span class="dealer">D</span>':'')+'</div>'+(p.style?'<div class="sty">'+p.style+'</div>':'')+'<div class="ch">'+p.chips.toLocaleString()+'</div><div class="st">'+(st||'')+'</div></div>'+(p.bet > 0 ? '<div class="bets b'+i+'">'+chipStack(p.bet)+'<em>'+p.bet+'</em></div>' : '')+(p.human?'<div class="hand">'+G.handLabel+'</div>':'');
     t.appendChild(s);
   });
   const pt = potTotal();
-  $('pot').textContent = pt ? 'Pot '+pt.toLocaleString() : '';
+  $('pot').innerHTML = pt ? '<div class="potchips">'+chipStack(pt)+'</div>Pot '+pt.toLocaleString() : '';
   $('blinds').textContent = 'No limit, blinds '+SB+' / '+BB+', play chips only';
   const st2 = G.stats;
   $('stats').textContent = 'Hands '+st2.hands+'   Won '+st2.won+(st2.hands ? ' ('+Math.round(100*st2.won/st2.hands)+'%)' : '')+'   Biggest win '+st2.biggest.toLocaleString();
