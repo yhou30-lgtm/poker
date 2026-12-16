@@ -6,7 +6,7 @@ const cfg = window.POKER_CONFIG || {};
 const configured = !!(cfg.url && cfg.key && window.supabase && window.supabase.createClient);
 const hooks = window.PokerHooks = {};
 let sb = null, state = null, items = null, defs = null, bootError = '';
-let lastStats = null;
+let lastStats = null, recovering = false, recoveryError = false;
 
 /* ---------- small helpers ---------- */
 function h(tag, attrs, ...kids){
@@ -47,6 +47,7 @@ function niceError(e){
   const m = String((e && e.message) || e);
   const rl = m.match(/rename limit: next change allowed (.+)$/); if(rl) return 'You can change your username again on '+rl[1]+'.';
   if(/reset limit/.test(m)) return 'You used all 5 resets for today. They return at midnight Pacific time.';
+  if(/same password|different from the old/i.test(m)) return 'Choose a password you have not used on this account before.';
   if(/Invalid login/i.test(m)) return 'Wrong email or password.';
   if(/already registered|already been registered/i.test(m)) return 'That email already has an account. Sign in instead.';
   if(/Password should be/i.test(m)) return 'Password must be at least 6 characters.';
@@ -161,12 +162,51 @@ function showAuth(mode){
     mode === 'signup' ? h('label', {class:'field'}, 'Username (shown on the leaderboard)', user) : null,
     h('label', {class:'field'}, 'Email', email),
     h('label', {class:'field'}, 'Password', pw),
-    err, msg, go);
+    err, msg, go,
+    mode === 'signin' ? h('button', {class:'nmbtn', type:'button', style:'margin-left:14px;color:var(--mute);text-decoration:underline', onclick: () => showForgot(email.value.trim())}, 'Forgot password?') : null);
   openModal(mode === 'signup' ? 'Create account' : 'Sign in', [
     tabsEl([['signin','Sign in'],['signup','Create account']], mode, showAuth),
     h('p', {class:'note'}, 'Guests can play and reset chips as often as they like, but guests are never ranked. Accounts get up to 5 resets a day and appear on the leaderboard.'),
     form]);
   (mode === 'signup' ? user : email).focus();
+}
+
+/* ---------- forgot / reset password ---------- */
+function showForgot(prefill){
+  const err = h('div', {class:'err', role:'alert'}), msg = h('div', {class:'okmsg', role:'status'});
+  const email = h('input', {type:'email', autocomplete:'email', required:true, value: prefill || ''});
+  const go = h('button', {class:'btn main', type:'submit'}, 'Send reset link');
+  const form = h('form', {onsubmit: async ev => {
+    ev.preventDefault(); err.textContent = ''; msg.textContent = ''; go.disabled = true;
+    try{
+      const r = await sb.auth.resetPasswordForEmail(email.value.trim(), {redirectTo: new URL('./', location.href).href});
+      if(r.error) throw r.error;
+      msg.textContent = 'If an account exists for that email, a reset link is on its way. Check your inbox and spam folder. The link works once.';
+    }catch(e){ err.textContent = niceError(e); }
+    go.disabled = false;
+  }}, h('label', {class:'field'}, 'Email for your account', email), err, msg, go,
+    h('button', {class:'nmbtn', type:'button', style:'margin-left:14px;color:var(--mute);text-decoration:underline', onclick: () => showAuth('signin')}, 'Back to sign in'));
+  openModal('Reset your password', [h('p', {class:'note'}, 'Enter your email and we will send a link to choose a new password.'), form]);
+  email.focus();
+}
+function showNewPassword(){
+  const err = h('div', {class:'err', role:'alert'});
+  const a = h('input', {type:'password', autocomplete:'new-password', minlength:'6', required:true});
+  const b = h('input', {type:'password', autocomplete:'new-password', minlength:'6', required:true});
+  const go = h('button', {class:'btn main', type:'submit'}, 'Save new password');
+  const form = h('form', {onsubmit: async ev => {
+    ev.preventDefault(); err.textContent = '';
+    if(a.value !== b.value){ err.textContent = 'The two passwords do not match.'; return; }
+    go.disabled = true;
+    try{
+      const r = await sb.auth.updateUser({password: a.value});
+      if(r.error) throw r.error;
+      history.replaceState(null, '', location.pathname);
+      location.reload();
+    }catch(e){ err.textContent = niceError(e); go.disabled = false; }
+  }}, h('label', {class:'field'}, 'New password (at least 6 characters)', a), h('label', {class:'field'}, 'Repeat new password', b), err, go);
+  openModal('Choose a new password', [h('p', {class:'note'}, 'You are signed in through your reset link. Set a new password to finish.'), form]);
+  a.focus();
 }
 
 /* ---------- leaderboard ---------- */
@@ -360,7 +400,12 @@ hooks.ready = (async () => {
   const box = $('hright');
   try{
     if(configured){
+      const hash = location.hash || '';
+      const linkError = /error_code=otp_expired|error_description=.*(expired|invalid)/i.test(hash) ? 'expired' : '';
+      recovering = /type=recovery/.test(hash);
       sb = window.supabase.createClient(cfg.url, cfg.key);
+      sb.auth.onAuthStateChange(ev => { if(ev === 'PASSWORD_RECOVERY') recovering = true; });
+      if(linkError){ history.replaceState(null, '', location.pathname); recoveryError = true; }
       const s = await sb.auth.getSession();
       if(s.data && s.data.session) await refreshState();
     }
@@ -373,5 +418,7 @@ hooks.ready = (async () => {
     if(m) m.before(h('div', {class:'banner'}, 'Could not load your account ('+bootError+'). You are playing as a guest, so your chips will not be ranked.'));
   }
   if(!configured && box) $('blb').title = 'Accounts are not set up yet';
+  if(recoveryError){ showForgot(''); const n = document.querySelector('.modal .note'); if(n) n.textContent = 'That reset link has expired or was already used. Enter your email to get a new one.'; }
+  else if(recovering && sb){ await wait(300); showNewPassword(); }
 })();
 })();
