@@ -91,11 +91,12 @@ input[type=number]{width:84px;background:#101a16;border:1px solid var(--line);co
   .pc{width:20px;height:20px}.pc+.pc{margin-top:-14px}.pc::after{inset:4px}
 }
 </style>
+<link rel="stylesheet" href="social.css?v=1">
 </head>
 <body>
 <header>
   <h1>Hold'em Table <small id="blinds">No limit, blinds 10 / 20, play chips only</small></h1>
-  <button class="hbtn" id="reset">Reset chips</button>
+  <div class="hright" id="hright"><button class="hbtn" id="reset">Reset chips</button></div>
 </header>
 <main>
   <div class="table" id="table">
@@ -110,9 +111,13 @@ input[type=number]{width:84px;background:#101a16;border:1px solid var(--line);co
   <div class="log" id="log"></div>
 </main>
 
+<script src="vendor/supabase.js?v=1"></script>
+<script src="config.js?v=1"></script>
+<script src="social.js?v=1"></script>
 <script>
 (function(){
 'use strict';
+const HK = (typeof window !== 'undefined' && window.PokerHooks) || {};
 const TEST = !!globalThis.POKER_TEST;
 const START = 1000, N = 5, HANDS_PER_LEVEL = 8;
 const LEVELS = [[10,20],[15,30],[25,50],[50,100],[75,150],[100,200],[150,300],[200,400]];
@@ -240,11 +245,11 @@ if(TEST) globalThis.__G = G;
 function saved(){
   try{ const v = parseInt(localStorage.getItem('poker.chips'),10); return v > 0 ? v : START; }catch(e){ return START; }
 }
-function save(){ try{ localStorage.setItem('poker.chips', String(G.players[0].chips)); }catch(e){} }
+function save(){ if(HK.loggedIn && HK.loggedIn()) return; try{ localStorage.setItem('poker.chips', String(G.players[0].chips)); }catch(e){} }
 function loadStats(){
   try{ const s = JSON.parse(localStorage.getItem('poker.stats')); if(s && s.hands >= 0) G.stats = s; }catch(e){}
 }
-function saveStats(){ try{ localStorage.setItem('poker.stats', JSON.stringify(G.stats)); }catch(e){} }
+function saveStats(){ if(HK.loggedIn && HK.loggedIn()) return; try{ localStorage.setItem('poker.stats', JSON.stringify(G.stats)); }catch(e){} }
 function initPlayers(chips){
   const names = ['You','Ada','Ben','Cleo','Dev'];
   const styles = [
@@ -273,7 +278,7 @@ function cardEl(c, cls, key){
   let anim = '';
   if(key){ if(!G.seen.has(key)){ anim = ' deal'; G.seen.add(key); } }
   if(!c) return '<div class="card back '+(cls||'')+anim+'"></div>';
-  return '<div class="card '+(c.s===1||c.s===2?'red ':'')+(cls||'')+anim+'">'+rl(c.r)+'<span>'+SUITS[c.s]+'</span></div>';
+  return '<div class="card s'+c.s+' '+(c.s===1||c.s===2?'red ':'')+(cls||'')+anim+'">'+rl(c.r)+'<span>'+SUITS[c.s]+'</span></div>';
 }
 const DENOMS = [[1000,'#c9a227'],[500,'#6b3fa0'],[100,'#222'],[25,'#1f8a4c'],[5,'#c0392b'],[1,'#3d6fb5']];
 function chipStack(amount){
@@ -307,13 +312,13 @@ function render(){
       const bt = p.bet > 0 ? (p.tag || p.allIn ? ' ('+p.bet+')' : 'Bet '+p.bet) : '';
       st = p.allIn ? 'All in'+bt : (p.tag || '')+bt;
     }
-    s.innerHTML = '<div class="cards">'+cards+'</div><div class="plate"><div class="nm">'+p.name+(G.dealer===i?'<span class="dealer">D</span>':'')+'</div>'+(p.style?'<div class="sty">'+p.style+'</div>':'')+'<div class="ch">'+p.chips.toLocaleString()+'</div><div class="st">'+(st||'')+'</div></div>'+(p.bet > 0 ? '<div class="bets b'+i+'">'+chipStack(p.bet)+'<em>'+p.bet+'</em></div>' : '')+(p.human?'<div class="hand">'+G.handLabel+'</div>':'');
+    s.innerHTML = '<div class="cards">'+cards+'</div><div class="plate"><div class="nm">'+(p.human && HK.badgeHtml ? HK.badgeHtml() : '')+p.name+(G.dealer===i?'<span class="dealer">D</span>':'')+'</div>'+(p.style?'<div class="sty">'+p.style+'</div>':'')+'<div class="ch">'+p.chips.toLocaleString()+'</div><div class="st">'+(st||'')+'</div></div>'+(p.bet > 0 ? '<div class="bets b'+i+'">'+chipStack(p.bet)+'<em>'+p.bet+'</em></div>' : '')+(p.human?'<div class="hand">'+G.handLabel+'</div>':'');
     t.appendChild(s);
   });
   const pt = potTotal();
   $('pot').innerHTML = pt ? '<div class="potchips">'+chipStack(pt)+'</div>Pot '+pt.toLocaleString() : '';
   $('blinds').textContent = 'No limit, blinds '+SB+' / '+BB+', play chips only';
-  const st2 = G.stats;
+  const st2 = (HK.stats && HK.stats()) || G.stats;
   $('stats').textContent = 'Hands '+st2.hands+'   Won '+st2.won+(st2.hands ? ' ('+Math.round(100*st2.won/st2.hands)+'%)' : '')+'   Biggest win '+st2.biggest.toLocaleString();
   const bd = [];
   for(let i=0;i<5;i++) bd.push(G.board[i] ? cardEl(G.board[i], '', 'b'+i) : '<div class="card empty"></div>');
@@ -340,6 +345,7 @@ function humanAct(p, ctx){
     const clamp = v => Math.max(minTo, Math.min(maxTo, Math.round(+v) || minTo));
     const onKey = e => {
       const k = e.key.toLowerCase();
+      if(document.body.classList.contains('modal-open')) return;
       if(k === 'enter' && e.target.id === 'rn' && canRaise) { e.preventDefault(); $('br').click(); return; }
       if(e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
       if(k === 'f') $('bf').click();
@@ -367,7 +373,7 @@ function waitButton(label){
   if(TEST) return Promise.resolve();
   return new Promise(res => {
     setControls('<div class="row"><button class="btn main" id="nx">'+label+'</button></div><div class="hint">Press N or Enter</div>');
-    const onKey = e => { const k = e.key.toLowerCase(); if(k === 'n') { e.preventDefault(); go(); } };
+    const onKey = e => { const k = e.key.toLowerCase(); if(document.body.classList.contains('modal-open') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; if(k === 'n') { e.preventDefault(); go(); } };
     const go = () => { document.removeEventListener('keydown', onKey); setControls(''); res(); };
     document.addEventListener('keydown', onKey);
     $('nx').onclick = go;
@@ -412,6 +418,7 @@ async function betRound(start, isPre){
     }
     G.status = '';
     if(a.type === 'fold' && toCall <= 0) a = {type:'call'};
+    const street = G.board.length === 0 ? 0 : G.board.length - 2, before = p.bet, wasOpen = G.currentBet === 0;
     if(a.type === 'fold'){
       p.folded = true; needs.delete(p);
       log(p.name+' folds.');
@@ -435,6 +442,11 @@ async function betRound(start, isPre){
       } else {
         log(p.name+' calls '+(p.bet)+(p.allIn?' (all in)':'')+'.');
       }
+    }
+    if(p.human){
+      if(a.type === 'fold') G.actions.push({s:street, a:'fold'});
+      else if(a.type === 'call') G.actions.push(toCall <= 0 ? {s:street, a:'check'} : {s:street, a:'call', n:p.bet - before});
+      else G.actions.push({s:street, a: wasOpen ? 'bet' : 'raise to', n:p.bet});
     }
     G.acting = -1; render();
   }
@@ -475,6 +487,9 @@ async function playHand(){
     if(p.chips <= 0 && !p.human){ p.chips = START; log(p.name+' rebuys for '+START+'.'); }
     p.cards = []; p.bet = 0; p.total = 0; p.folded = false; p.allIn = false; p.score = 0; p.tag = '';
   });
+  const sc = HK.chips && HK.chips();
+  if(sc != null) P[0].chips = sc;
+  G.startChips = P[0].chips; G.actions = [];
   const lvl = Math.min(Math.floor(G.handNo / HANDS_PER_LEVEL), LEVELS.length-1);
   const [nsb, nbb] = LEVELS[lvl];
   if(nbb !== BB) log('Blinds go up to '+nsb+' / '+nbb+'.', true);
@@ -528,6 +543,16 @@ async function playHand(){
   log(G.status, true);
   render();
   save();
+  if(HK.loggedIn && HK.loggedIn() && !TEST){
+    const hu = P[0], delta = hu.chips - G.startChips, shown = G.showdown && !hu.folded;
+    const cs = c => rl(c.r)+SUITS[c.s];
+    const res = await HK.onHand({chips:hu.chips, pot:potTotal(), won:won[0], cat: shown ? catOf(hu.score) : null, showdown:G.showdown,
+      hole:hu.cards.map(cs), board:G.board.map(cs), actions:G.actions,
+      result: delta > 0 ? 'won' : hu.folded ? 'folded' : (delta === 0 && won[0] > 0) ? 'push' : 'lost',
+      handName: shown ? handName(hu.score) : null, blinds: SB+'/'+BB});
+    if(res) hu.chips = res.chips;
+    render();
+  }
 }
 function updateLabel(){
   const h = G.players[0];
@@ -536,8 +561,10 @@ function updateLabel(){
 
 /* ---------- main loop ---------- */
 async function run(maxHands){
-  loadStats();
-  initPlayers(saved());
+  if(HK.ready) await HK.ready;
+  const sc = HK.chips && HK.chips();
+  if(sc == null) loadStats();
+  initPlayers(sc != null ? sc : saved());
   let n = 0;
   while(true){
     await playHand();
@@ -545,7 +572,8 @@ async function run(maxHands){
     if(TEST && n >= maxHands) return;
     if(G.players[0].chips <= 0){
       await waitButton('You are out of chips. Start again with '+START);
-      G.players[0].chips = START; save();
+      if(HK.loggedIn && HK.loggedIn()){ try{ await HK.restart(); }catch(e){} G.players[0].chips = HK.chips() ?? START; }
+      else { G.players[0].chips = START; save(); }
       log('You restart with '+START+'.');
     } else {
       await waitButton('Deal next hand');
@@ -556,7 +584,13 @@ if(TEST){
   globalThis.__run = run; globalThis.__helpers = {eval5, best, handName, equity};
 } else {
   $('reset').onclick = () => {
-    if(!confirm('Reset your chips to '+START+'?')) return;
+    const left = HK.resetsLeft && HK.resetsLeft();
+    if(left === 0){ if(HK.reset) HK.reset(); return; }
+    if(!confirm('Reset your chips to '+START+'?'+(left != null ? ' You have '+left+' resets left today.' : ''))) return;
+    if(HK.loggedIn && HK.loggedIn()){
+      HK.reset().then(ok => { if(ok) location.reload(); });
+      return;
+    }
     try{ localStorage.removeItem('poker.chips'); localStorage.removeItem('poker.stats'); }catch(e){}
     location.reload();
   };
