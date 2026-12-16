@@ -140,3 +140,21 @@ h1 small{color:#8fa79a;font-style:italic}
 .chip{background:rgba(255,255,255,.03)}
 .log{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:10px 14px;scrollbar-width:thin;scrollbar-color:rgba(217,180,90,.3) transparent}
 .statline{letter-spacing:.03em}
+
+/* How to play */
+.modal.wide{max-width:860px}
+.guide{line-height:1.6}
+.guide p{margin:8px 0}
+.guide h3{font:600 17px Georgia,serif;color:var(--gold);margin:20px 0 6px}
+.guide h3:first-child{margin-top:4px}
+.guide ul,.guide ol{padding-left:22px;margin:6px 0}
+.guide li{margin:5px 0}
+.callout{border-left:3px solid var(--gold);background:rgba(217,180,90,.08);padding:9px 13px;border-radius:0 8px 8px 0;margin:10px 0}
+.hr{border-top:1px solid var(--line);margin:12px 0}
+.hrow{display:grid;grid-template-columns:26px auto 1fr;gap:14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.hn{font:700 16px Georgia,serif;color:var(--gold);text-align:center}
+.rkc{display:flex;gap:4px}
+.gloss{margin:0}
+.gloss dt{font-weight:600;color:var(--ink);margin-top:10px}
+.gloss dd{margin:2px 0 0;color:var(--mute)}
+@media(max-width:640px){.hrow{grid-template-columns:22px 1fr}.hrow>div:last-child{grid-column:1 / -1}.rkc .card.sm{width:34px;height:48px;font-size:14px}}

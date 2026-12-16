@@ -59,7 +59,7 @@ function niceError(e){
 
 /* ---------- modal ---------- */
 let lastFocus = null;
-function openModal(title, body){
+function openModal(title, body, wide){
   let ov = $('ov');
   if(!ov){
     ov = h('div', {id:'ov', onclick: e => { if(e.target === ov) closeModal(); }});
@@ -68,7 +68,7 @@ function openModal(title, body){
   }
   if(!ov.classList.contains('on')) lastFocus = document.activeElement;
   const x = h('button', {class:'mx', 'aria-label':'Close', onclick: closeModal}, '×');
-  ov.replaceChildren(h('div', {class:'modal', role:'dialog', 'aria-modal':'true', 'aria-label':title},
+  ov.replaceChildren(h('div', {class:'modal'+(wide?' wide':''), role:'dialog', 'aria-modal':'true', 'aria-label':title},
     h('div', {class:'mhead'}, h('h2', null, title), x), h('div', {class:'mbody'}, body)));
   ov.classList.add('on'); document.body.classList.add('modal-open'); x.focus();
 }
@@ -121,6 +121,7 @@ function paintHeader(){
   const box = $('hright'); if(!box) return;
   const reset = $('reset');
   const nodes = [];
+  nodes.push(h('button', {class:'hbtn', id:'bhelp', onclick: () => showGuide('basics')}, 'How to play'));
   nodes.push(h('button', {class:'hbtn', id:'blb', onclick: () => showLeaderboard('day')}, 'Leaderboard'));
   if(state){
     const l = state.level;
@@ -207,6 +208,17 @@ function showNewPassword(){
   }}, h('label', {class:'field'}, 'New password (at least 6 characters)', a), h('label', {class:'field'}, 'Repeat new password', b), err, go);
   openModal('Choose a new password', [h('p', {class:'note'}, 'You are signed in through your reset link. Set a new password to finish.'), form]);
   a.focus();
+}
+
+/* ---------- how to play ---------- */
+function showGuide(tab){
+  if(!window.PokerGuide) return toast('The guide could not be loaded. Refresh the page.', true);
+  const g = window.PokerGuide(h);
+  const cur = g.tabs.find(t => t[0] === tab) || g.tabs[0];
+  openModal('How to play', [
+    tabsEl(g.tabs.map(t => [t[0], t[1]]), cur[0], showGuide),
+    h('div', {class:'guide'}, cur[2]())], true);
+  const ov = $('ov'); if(ov) ov.scrollTop = 0;
 }
 
 /* ---------- leaderboard ---------- */
